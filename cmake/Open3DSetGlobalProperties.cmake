@@ -68,7 +68,7 @@ function(open3d_set_global_properties target)
     #
     # - On latest macOS/Windows with the default compiler:
     #   - "" works.
-    if(UNIX AND NOT APPLE)
+    if(UNIX AND NOT APPLE AND NOT ANDROID)
         target_link_libraries(${target} PRIVATE stdc++fs)
     endif()
 
@@ -105,6 +105,12 @@ function(open3d_set_global_properties target)
     endif()
     if (BUILD_GUI)
         target_compile_definitions(${target} PRIVATE BUILD_GUI)
+    endif()
+    if (BUILD_VISUALIZATION)
+        target_compile_definitions(${target} PRIVATE BUILD_VISUALIZATION)
+    endif()
+    if (BUILD_UVATLAS)
+        target_compile_definitions(${target} PRIVATE BUILD_UVATLAS)
     endif()
     if (ENABLE_HEADLESS_RENDERING)
         target_compile_definitions(${target} PRIVATE HEADLESS_RENDERING)

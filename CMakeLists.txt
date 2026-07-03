@@ -7,7 +7,9 @@ cmake_minimum_required(VERSION 3.24)
 
 # CMAKE_HOST_SYSTEM_PROCESSOR is only available after calling project(),
 # which depends on ${OPEN3D_VERSION}, which depends on ${DEVELOPER_BUILD}.
-if(UNIX AND NOT APPLE)
+# Before project(), UNIX and APPLE describe the host. Do not apply host
+# architecture policies while cross-compiling with the Android toolchain.
+if(NOT ANDROID_ABI AND UNIX AND NOT APPLE)
     execute_process(COMMAND uname -m
         OUTPUT_VARIABLE PROCESSOR_ARCH
         OUTPUT_STRIP_TRAILING_WHITESPACE
@@ -16,7 +18,7 @@ if(UNIX AND NOT APPLE)
         set(LINUX_AARCH64 TRUE)
     endif()
 endif()
-if(APPLE)
+if(NOT ANDROID_ABI AND APPLE)
     execute_process(COMMAND uname -m
         OUTPUT_VARIABLE PROCESSOR_ARCH
         OUTPUT_STRIP_TRAILING_WHITESPACE
@@ -54,6 +56,11 @@ else()
 endif()
 option(BUILD_COMMON_ISPC_ISAS     "Build for common ISPC ISAs (for release)" OFF)
 option(BUILD_GUI                  "Builds new GUI"                           ON )
+option(BUILD_VISUALIZATION        "Build legacy visualization and rendering" ON )
+option(BUILD_TOOLS                "Build Open3D command-line tools"           ON )
+option(BUILD_APPS                 "Build Open3D applications"                 ON )
+option(BUILD_UVATLAS              "Build tensor mesh UV unwrapping"           ON )
+option(BUILD_DATA                 "Build downloadable sample datasets"        ON )
 option(WITH_OPENMP                "Use OpenMP multi-threading"               ON )
 option(WITH_IPP                "Use Intel Integrated Performance Primitives" ON )
 option(ENABLE_HEADLESS_RENDERING  "Use OSMesa for headless rendering"        OFF)
@@ -247,6 +254,9 @@ if(BUILD_WEBRTC AND LINUX_AARCH64)
 endif()
 if(BUILD_WEBRTC AND NOT BUILD_GUI)
     message(FATAL_ERROR "BUILD_WEBRTC=ON requires BUILD_GUI=ON")
+endif()
+if(BUILD_GUI AND NOT BUILD_VISUALIZATION)
+    message(FATAL_ERROR "BUILD_GUI=ON requires BUILD_VISUALIZATION=ON")
 endif()
 if(BUILD_JUPYTER_EXTENSION AND NOT BUILD_WEBRTC)
     # BUILD_JUPYTER_EXTENSION transitively depends on BUILD_GUI

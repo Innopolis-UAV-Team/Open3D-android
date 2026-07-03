@@ -11,6 +11,7 @@
 #include "open3d/core/TensorCheck.h"
 #include "open3d/core/nns/NearestNeighborSearch.h"
 #include "open3d/io/PointCloudIO.h"
+#include "open3d/t/pipelines/kernel/TransformationConverter.h"
 #include "open3d/t/pipelines/slac/FillInLinearSystemImpl.h"
 #include "open3d/utility/FileSystem.h"
 
@@ -193,9 +194,14 @@ static core::Tensor GetCorrespondenceSetForPointCloudPair(
 
     if (j != i + 1 && inlier_ratio < fitness_threshold) {
         if (debug) {
+#ifdef BUILD_VISUALIZATION
             VisualizePointCloudCorrespondences(
                     tpcd_i, tpcd_j, correspondence_set,
                     T_j.Inverse().Matmul(T_i).To(device, dtype));
+#else
+            (void)tpcd_i; (void)tpcd_j; (void)correspondence_set;
+            (void)T_j; (void)T_i; (void)device; (void)dtype;
+#endif
         }
         return core::Tensor();
     }

@@ -2,6 +2,60 @@
 <img src="https://raw.githubusercontent.com/isl-org/Open3D/main/docs/_static/open3d_logo_horizontal.png" width="320" />
 </p>
 
+# Open3D-Android: Android arm64-v8a Build of Open3D
+
+> **This is a fork of [Open3D](https://github.com/isl-org/Open3D) configured for
+> building a standalone C++ library for Android `arm64-v8a` (API 26+).**
+> It produces `libOpen3D.so` with geometry processing, I/O, and tensor-based
+> APIs — without visualization, GUI, Python, CUDA, or sensor dependencies.
+
+## What this build includes
+
+- PointCloud, TriangleMesh, KDTree, VoxelGrid, Octree, LineSet, RGBDImage
+- Normal estimation & orientation
+- Surface reconstruction: Poisson, Ball Pivoting, Alpha Shapes
+- I/O: PLY, PCD, PTS, NPZ, OBJ (via Assimp), GLTF, STL, JPG, PNG
+- Tensor-based API (CPU only): Tensor, t::geometry, nearest neighbor search
+- Registration & odometry pipelines
+
+## What is disabled
+
+Visualization, GUI/Filament, WebRTC, Python bindings, CUDA, SYCL, ISPC,
+Azure Kinect, RealSense, UVAtlas, examples, tools, tests, benchmarks.
+
+## Quick start
+
+```bash
+# Prerequisites: Android NDK (r30+), CMake (≥ 3.24), Ninja
+export ANDROID_NDK_HOME=/path/to/Android/sdk/ndk/30.0.14904198
+
+bash scripts/build_android_arm64.sh
+```
+
+The build output is installed to `open3d-android-arm64/`:
+
+```
+open3d-android-arm64/
+├── include/open3d/     # 806 headers
+└── lib/
+    ├── libOpen3D.so    # 57 MB, AArch64 ELF
+    ├── libtbb.so       # TBB runtime (must ship alongside)
+    ├── cmake/Open3D/   # CMake find_package config
+    └── pkgconfig/      # pkg-config file
+```
+
+Copy the entire `open3d-android-arm64/` folder into your Android project.
+Both `libOpen3D.so` and `libtbb.so` must be bundled in
+`jniLibs/arm64-v8a/`.
+
+## Documentation
+
+- [Usage guide](ANDROID_USAGE_GUIDE.md) — how to build, integrate, and use
+- [Build plan](ANDROID_BUILD_PLAN.md) — goals, requirements, decision log
+- [Build report](ANDROID_BUILD_REPORT.md) — results, fixes, dependencies
+
+---
+
 # Open3D: A Modern Library for 3D Data Processing
 
 <h4>

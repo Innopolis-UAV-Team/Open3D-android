@@ -47,7 +47,9 @@
 #include "open3d/t/geometry/kernel/PCAPartition.h"
 #include "open3d/t/geometry/kernel/Transform.h"
 #include "open3d/t/geometry/kernel/TriangleMesh.h"
+#ifdef BUILD_UVATLAS
 #include "open3d/t/geometry/kernel/UVUnwrapping.h"
+#endif
 #include "open3d/t/geometry/kernel/mikktspace.h"
 #include "open3d/utility/ParallelScan.h"
 
@@ -815,9 +817,15 @@ std::tuple<float, int, int> TriangleMesh::ComputeUVAtlas(
         float max_stretch,
         int parallel_partitions,
         int nthreads) {
+#ifdef BUILD_UVATLAS
     return kernel::uvunwrapping::ComputeUVAtlas(*this, size, size, gutter,
                                                 max_stretch,
                                                 parallel_partitions, nthreads);
+#else
+    utility::LogError(
+            "ComputeUVAtlas is unavailable because Open3D was built with "
+            "BUILD_UVATLAS=OFF.");
+#endif
 }
 
 namespace {

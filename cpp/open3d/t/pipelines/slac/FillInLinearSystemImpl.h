@@ -14,6 +14,10 @@
 #include "open3d/t/pipelines/slac/SLACOptimizer.h"
 #include "open3d/utility/FileSystem.h"
 
+#ifdef BUILD_VISUALIZATION
+#include "open3d/t/pipelines/slac/Visualization.h"
+#endif
+
 namespace open3d {
 namespace t {
 namespace pipelines {
@@ -93,8 +97,13 @@ void FillInRigidAlignmentTerm(Tensor& AtA,
                                  params.distance_threshold_);
 
         if (debug_option.debug_ && i >= debug_option.debug_start_node_idx_) {
+#ifdef BUILD_VISUALIZATION
             VisualizePointCloudCorrespondences(tpcd_i, tpcd_j, corres_ij,
                                                Tj.Inverse().Matmul(Ti));
+#else
+            (void)tpcd_i; (void)tpcd_j; (void)corres_ij;
+            (void)Tj; (void)Ti;
+#endif
         }
     }
 }
@@ -204,10 +213,15 @@ void FillInSLACAlignmentTerm(Tensor& AtA,
                                 params.distance_threshold_);
 
         if (debug_option.debug_ && i >= debug_option.debug_start_node_idx_) {
+#ifdef BUILD_VISUALIZATION
             VisualizePointCloudCorrespondences(tpcd_i, tpcd_j, corres_ij,
                                                Tj.Inverse().Matmul(Ti));
             VisualizePointCloudEmbedding(tpcd_param_i, ctr_grid);
             VisualizePointCloudDeformation(tpcd_param_i, ctr_grid);
+#else
+            (void)tpcd_i; (void)tpcd_j; (void)corres_ij;
+            (void)Tj; (void)Ti; (void)tpcd_param_i; (void)ctr_grid;
+#endif
         }
     }
 }
@@ -231,7 +245,11 @@ void FillInSLACRegularizerTerm(Tensor& AtA,
                                       n_frags * params.regularizer_weight_,
                                       n_frags, ctr_grid.GetAnchorIdx());
     if (debug_option.debug_) {
+#ifdef BUILD_VISUALIZATION
         VisualizeGridDeformation(ctr_grid);
+#else
+        (void)ctr_grid;
+#endif
     }
 }
 

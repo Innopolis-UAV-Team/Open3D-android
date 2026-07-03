@@ -51,6 +51,16 @@ function(open3d_set_open3d_lib_properties target)
 endfunction()
 
 # Configure a header file to pass the version settings to the source code
+if(BUILD_VISUALIZATION)
+    set(BUILD_VISUALIZATION_COMMENT "")
+else()
+    set(BUILD_VISUALIZATION_COMMENT "//")
+endif()
+if(BUILD_DATA)
+    set(BUILD_DATA_COMMENT "")
+else()
+    set(BUILD_DATA_COMMENT "//")
+endif()
 configure_file("${PROJECT_SOURCE_DIR}/cpp/open3d/Open3D.h.in"
                "${PROJECT_SOURCE_DIR}/cpp/open3d/Open3D.h")
 configure_file("${PROJECT_SOURCE_DIR}/cpp/open3d/Open3DConfig.h.in"
@@ -61,7 +71,9 @@ add_library(Open3D)
 
 add_subdirectory(camera)
 add_subdirectory(core)
-add_subdirectory(data)
+if(BUILD_DATA)
+    add_subdirectory(data)
+endif()
 add_subdirectory(geometry)
 add_subdirectory(io)
 add_subdirectory(ml)
@@ -70,7 +82,13 @@ add_subdirectory(t/geometry)
 add_subdirectory(t/io)
 add_subdirectory(t/pipelines)
 add_subdirectory(utility)
-add_subdirectory(visualization)
+if(BUILD_VISUALIZATION)
+    add_subdirectory(visualization)
+else()
+    # RPC and Assimp model I/O use the rendering material data model, but not
+    # any rendering backend. Keep its serialization implementation with I/O.
+    target_sources(io PRIVATE visualization/rendering/Material.cpp)
+endif()
 
 if (BUILD_GUI)
     add_subdirectory(visualization/gui)
@@ -90,7 +108,6 @@ open3d_ispc_target_sources_TARGET_OBJECTS(Open3D PRIVATE
     camera
     core
     core_impl
-    data
     geometry
     tgeometry
     tgeometry_kernel
@@ -101,9 +118,18 @@ open3d_ispc_target_sources_TARGET_OBJECTS(Open3D PRIVATE
     tpipelines
     tpipelines_kernel
     utility
-    visualization
-    visualization_impl
 )
+
+if(BUILD_DATA)
+    open3d_ispc_target_sources_TARGET_OBJECTS(Open3D PRIVATE data)
+endif()
+
+if(BUILD_VISUALIZATION)
+    open3d_ispc_target_sources_TARGET_OBJECTS(Open3D PRIVATE
+        visualization
+        visualization_impl
+    )
+endif()
 
 if (BUILD_GUI)
     open3d_ispc_target_sources_TARGET_OBJECTS(Open3D PRIVATE
@@ -136,10 +162,15 @@ open3d_set_global_properties(Open3D)
 open3d_set_open3d_lib_properties(Open3D)
 open3d_link_3rdparty_libraries(Open3D)
 
-# GLX (X11) and EGL (Wayland) are needed by the OpenGL compute backend for
-# Gaussian splatting.  The context class detects the display server at runtime
-# and uses GLX on X11, EGL on Wayland.
-if (NOT APPLE)
+# Android: Assimp (via tinyusdz) references __android_log_print from liblog.
+if(ANDROID)
+    target_link_libraries(Open3D PRIVATE log)
+endif()
+
+# GLX (X11) and EGL (Wayland) are needed by the GUI's OpenGL compute backend
+# for Gaussian splatting. The context class detects the display server at
+# runtime and uses GLX on X11, EGL on Wayland.
+if (BUILD_GUI AND NOT APPLE)
     find_package(OpenGL COMPONENTS EGL)
     if (OpenGL_EGL_FOUND)
         target_link_libraries(Open3D PRIVATE OpenGL::EGL)

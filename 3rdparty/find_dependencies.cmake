@@ -164,6 +164,7 @@ set(ExternalProject_CMAKE_ARGS
     -DCMAKE_POLICY_VERSION_MINIMUM=3.5      # for VTK 9.1
     -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
     -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+    -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}
     -DCMAKE_CUDA_COMPILER=${CMAKE_CUDA_COMPILER}
     -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
     -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
@@ -180,6 +181,16 @@ set(ExternalProject_CMAKE_ARGS
     -DCMAKE_MSVC_RUNTIME_LIBRARY:STRING=${CMAKE_MSVC_RUNTIME_LIBRARY}
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON
     )
+if(ANDROID)
+    # External projects are separate CMake invocations and must receive the
+    # Android cross-compilation settings explicitly.
+    list(APPEND ExternalProject_CMAKE_ARGS
+        -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
+        -DANDROID_ABI=${ANDROID_ABI}
+        -DANDROID_PLATFORM=${ANDROID_PLATFORM}
+        -DANDROID_STL=${ANDROID_STL}
+    )
+endif()
 # Keep 3rd party symbols hidden from Open3D user code. Do not use if 3rd party
 # libraries throw exceptions that escape Open3D.
 set(ExternalProject_CMAKE_ARGS_hidden
@@ -648,6 +659,8 @@ else()
     list(APPEND Open3D_3RDPARTY_PRIVATE_TARGETS_FROM_SYSTEM Open3D::3rdparty_nanoflann)
 endif()
 
+# GLEW / GLFW are only used by legacy visualization.
+if(BUILD_VISUALIZATION)
 # GLEW
 if(USE_SYSTEM_GLEW)
     open3d_find_package_3rdparty_library(3rdparty_glew
@@ -749,6 +762,7 @@ else()
 endif()
 if(TARGET Open3D::3rdparty_x11)
     target_link_libraries(3rdparty_glfw INTERFACE Open3D::3rdparty_x11)
+endif()
 endif()
 
 # TurboJPEG
@@ -884,6 +898,8 @@ if (BUILD_LIBREALSENSE)
     endif()
 endif()
 
+# Curl is only needed by downloadable sample datasets.
+if(BUILD_DATA)
 # Curl
 # - Curl should be linked before PNG, otherwise it will have undefined symbols.
 # - openssl.cmake needs to be included before curl.cmake, for the
@@ -952,6 +968,7 @@ if(NOT USE_SYSTEM_CURL)
     target_link_libraries(3rdparty_curl INTERFACE 3rdparty_openssl)
 endif()
 list(APPEND Open3D_3RDPARTY_PRIVATE_TARGETS_FROM_CUSTOM Open3D::3rdparty_curl Open3D::3rdparty_openssl)
+endif()
 
 # PNG
 if(USE_SYSTEM_PNG)
@@ -1450,21 +1467,23 @@ if(BUILD_GUI)
 endif()
 
 # Headless rendering
-if (ENABLE_HEADLESS_RENDERING)
+if(BUILD_VISUALIZATION AND ENABLE_HEADLESS_RENDERING)
     open3d_find_package_3rdparty_library(3rdparty_opengl
         REQUIRED
         PACKAGE OSMesa
         INCLUDE_DIRS OSMESA_INCLUDE_DIR
         LIBRARIES OSMESA_LIBRARY
     )
-else()
+elseif(BUILD_VISUALIZATION)
     open3d_find_package_3rdparty_library(3rdparty_opengl
         PACKAGE OpenGL
         TARGETS OpenGL::GL
     )
     set(USE_SYSTEM_OPENGL ON)
 endif()
-list(APPEND Open3D_3RDPARTY_HEADER_TARGETS_FROM_SYSTEM Open3D::3rdparty_opengl)
+if(BUILD_VISUALIZATION)
+    list(APPEND Open3D_3RDPARTY_HEADER_TARGETS_FROM_SYSTEM Open3D::3rdparty_opengl)
+endif()
 
 # RPC interface
 # zeromq
@@ -1566,6 +1585,7 @@ endif()
 list(APPEND Open3D_3RDPARTY_PRIVATE_TARGETS_FROM_CUSTOM Open3D::3rdparty_vtk)
 
 # UVAtlas
+if(BUILD_UVATLAS)
 include(${Open3D_3RDPARTY_DIR}/uvatlas/uvatlas.cmake)
 open3d_import_3rdparty_library(3rdparty_uvatlas
     HIDDEN
@@ -1575,6 +1595,7 @@ open3d_import_3rdparty_library(3rdparty_uvatlas
     DEPENDS      ext_uvatlas
 )
 list(APPEND Open3D_3RDPARTY_PRIVATE_TARGETS_FROM_CUSTOM Open3D::3rdparty_uvatlas)
+endif()
 
 
 # SYCL link options are specified here. Compile options are only applied to SYCL source files and are specified in cmake/Open3DSYCLTargetSources.cmake
@@ -1658,13 +1679,15 @@ else(OPEN3D_USE_ONEAPI_PACKAGES)
             # Install gfortran first for compiling OpenBLAS/Lapack from source.
             message(STATUS "Building OpenBLAS with LAPACK from source")
 
-            find_program(gfortran_bin "gfortran")
-            if (gfortran_bin)
-                message(STATUS "gfortran found at ${gfortran}")
-            else()
-                message(FATAL_ERROR "gfortran is required to compile LAPACK from source. "
-                                    "On Ubuntu, please install by `apt install gfortran`. "
-                                    "On macOS, please install by `brew install gcc`. ")
+            if(NOT ANDROID)
+                find_program(gfortran_bin "gfortran")
+                if (gfortran_bin)
+                    message(STATUS "gfortran found at ${gfortran_bin}")
+                else()
+                    message(FATAL_ERROR "gfortran is required to compile LAPACK from source. "
+                                        "On Ubuntu, please install by `apt install gfortran`. "
+                                        "On macOS, please install by `brew install gcc`. ")
+                endif()
             endif()
 
             include(${Open3D_3RDPARTY_DIR}/openblas/openblas.cmake)
@@ -1675,6 +1698,9 @@ else(OPEN3D_USE_ONEAPI_PACKAGES)
                 LIBRARIES    ${OPENBLAS_LIBRARIES}
                 DEPENDS      ext_openblas
             )
+            # Android uses OpenBLAS' f2c-converted LAPACK and has no Fortran
+            # runtime. Other platforms build and link the Fortran LAPACK path.
+            if(NOT ANDROID)
             # Get gfortran library search directories.
             execute_process(COMMAND ${gfortran_bin} -print-search-dirs
                 OUTPUT_VARIABLE gfortran_search_dirs
@@ -1744,6 +1770,7 @@ else(OPEN3D_USE_ONEAPI_PACKAGES)
                 #   - libgcc.a
                 #   - libquadmath.a
                 target_link_libraries(3rdparty_blas INTERFACE gfortran)
+            endif()
             endif()
             list(APPEND Open3D_3RDPARTY_PRIVATE_TARGETS_FROM_CUSTOM Open3D::3rdparty_blas)
         endif()

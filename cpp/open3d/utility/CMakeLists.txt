@@ -4,7 +4,6 @@ target_sources(utility PRIVATE
     CompilerInfo.cpp
     Console.cpp
     CPUInfo.cpp
-    Download.cpp
     Eigen.cpp
     Extract.cpp
     ExtractZIP.cpp
@@ -18,6 +17,10 @@ target_sources(utility PRIVATE
     Random.cpp
     Timer.cpp
 )
+
+if(BUILD_DATA)
+    target_sources(utility PRIVATE Download.cpp)
+endif()
 
 target_compile_definitions(utility PRIVATE
     _FILE_OFFSET_BITS=64

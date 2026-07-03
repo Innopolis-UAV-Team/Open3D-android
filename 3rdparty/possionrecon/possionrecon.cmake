@@ -15,3 +15,11 @@ ExternalProject_Add(
 
 ExternalProject_Get_Property(ext_poisson SOURCE_DIR)
 set(POISSON_INCLUDE_DIRS ${SOURCE_DIR}) # Not using "/" is critical.
+
+# Android NDK lacks the legacy <sys/timeb.h> header that PoissonRecon
+# includes unconditionally (but only uses under #ifdef WIN32).
+# Provide an empty shim so compilation succeeds on Android.
+if(ANDROID)
+    list(APPEND POISSON_INCLUDE_DIRS
+        "${CMAKE_CURRENT_LIST_DIR}/shim/")
+endif()

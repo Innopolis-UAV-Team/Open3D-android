@@ -15,11 +15,14 @@ target_sources(tgeometry_kernel PRIVATE
     TriangleMeshCPU.cpp
     Transform.cpp
     TransformCPU.cpp
-    UVUnwrapping.cpp
     VoxelBlockGrid.cpp
     VoxelBlockGridCPU.cpp
     mikktspace.c
 )
+
+if(BUILD_UVATLAS)
+    target_sources(tgeometry_kernel PRIVATE UVUnwrapping.cpp)
+endif()
 
 if (BUILD_CUDA_MODULE)
     target_sources(tgeometry_kernel PRIVATE
